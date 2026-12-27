@@ -89,7 +89,7 @@ const productController = {
     // 3. POST /products: Thêm một sản phẩm mới
     createProduct: (req, res) => {
         try {
-            const { name, description, price, quantity } = req.body;
+            const { name, description, price, quantity, cost } = req.body;
 
             // Validate dữ liệu đầu vào
             if (!name || typeof name !== 'string' || name.trim() === '') {
@@ -115,6 +115,22 @@ const productController = {
                 });
             }
 
+            // Giá vốn (cost) - phục vụ tính lợi nhuận ở Reporting Service (Bài thực hành 6)
+            let parsedCost;
+            if (cost !== undefined && cost !== null && cost !== '') {
+                parsedCost = parseFloat(cost);
+                if (isNaN(parsedCost) || parsedCost < 0) {
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Giá vốn sản phẩm (cost) phải là số không âm (>= 0)'
+                    });
+                }
+                parsedCost = parseFloat(parsedCost.toFixed(2));
+            } else {
+                // Mặc định giá vốn bằng 70% giá bán nếu không truyền
+                parsedCost = parseFloat((parsedPrice * 0.7).toFixed(2));
+            }
+
             const products = readProductsFromFile();
 
             // Tính ID duy nhất tự tăng
@@ -127,6 +143,7 @@ const productController = {
                 name: name.trim(),
                 description: description !== undefined && description !== null ? String(description).trim() : '',
                 price: parseFloat(parsedPrice.toFixed(2)),
+                cost: parsedCost,
                 quantity: parsedQuantity,
                 created_at: currentTime,
                 updated_at: currentTime
@@ -176,7 +193,7 @@ const productController = {
                 });
             }
 
-            const { name, description, price, quantity } = req.body;
+            const { name, description, price, quantity, cost } = req.body;
             const existingProduct = products[productIndex];
 
             // Validate các trường nếu được cung cấp để cập nhật
@@ -214,6 +231,17 @@ const productController = {
                     });
                 }
                 existingProduct.quantity = parsedQuantity;
+            }
+
+            if (cost !== undefined) {
+                const parsedCost = parseFloat(cost);
+                if (isNaN(parsedCost) || parsedCost < 0) {
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Giá vốn sản phẩm (cost) phải là số không âm (>= 0)'
+                    });
+                }
+                existingProduct.cost = parseFloat(parsedCost.toFixed(2));
             }
 
             // Cập nhật timestamp lần sửa cuối

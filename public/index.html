@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="SOA Shop - Giao diện khách hàng và kiểm thử quy trình mua hàng (Bài thực hành 6)">
+    <title>SOA Shop · Bài thực hành 6</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">S</div>
+                <div class="brand-text">
+                    <h1>SOA Shop</h1>
+                    <p>Bài thực hành 6 · Kết nối quy trình &amp; kiểm thử dịch vụ</p>
+                </div>
+            </div>
+
+            <div class="service-pills" id="servicePills" aria-label="Trạng thái dịch vụ">
+                <span class="pill" data-service="auth" title="Auth Service"><i></i><b>Auth</b><span class="pill-port">:5000</span></span>
+                <span class="pill" data-service="product" title="Product Service"><i></i><b>Product</b><span class="pill-port">:5001</span></span>
+                <span class="pill" data-service="order" title="Order Service"><i></i><b>Order</b><span class="pill-port">:5002</span></span>
+                <span class="pill" data-service="report" title="Reporting Service"><i></i><b>Report</b><span class="pill-port">:5003</span></span>
+            </div>
+
+            <div class="auth-box">
+                <span class="auth-user" id="authUser">Chưa đăng nhập</span>
+                <button class="btn btn-primary btn-sm" id="btnLogin" type="button">Đăng nhập</button>
+                <button class="btn btn-ghost btn-sm hidden" id="btnLogout" type="button">Đăng xuất</button>
+            </div>
+        </div>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="Điều hướng chức năng">
+        <button class="tab active" data-tab="shop" type="button">Mua hàng</button>
+        <button class="tab" data-tab="orders" type="button">Đơn hàng</button>
+        <button class="tab" data-tab="reports" type="button">Báo cáo &amp; thống kê</button>
+        <button class="tab" data-tab="api" type="button">Kiểm thử API</button>
+        <button class="tab" data-tab="log" type="button">Nhật ký <span class="badge" id="logCount">0</span></button>
+    </nav>
+
+    <main class="page">
+        <!-- ================= TAB MUA HÀNG ================= -->
+        <section class="tab-panel active" id="tab-shop">
+            <div class="shop-grid">
+                <div class="products-panel">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Sản phẩm</h2>
+                            <p class="sub" id="productsSub">Chọn sản phẩm và số lượng cần mua</p>
+                        </div>
+                        <button class="btn btn-ghost btn-sm" id="btnRefreshProducts" type="button">Tải lại</button>
+                    </div>
+                    <div id="productGrid" class="product-grid"></div>
+                </div>
+
+                <aside class="side-panel">
+                    <div class="card cart-card">
+                        <div class="card-head">
+                            <h3>Giỏ hàng</h3>
+                            <span class="count-badge" id="cartCount">0</span>
+                        </div>
+                        <div id="cartItems" class="cart-items"></div>
+                        <div class="cart-total-row">
+                            <span>Tạm tính</span>
+                            <strong id="cartTotal">0 ₫</strong>
+                        </div>
+                        <div class="field">
+                            <label for="customerName">Tên khách hàng</label>
+                            <input id="customerName" type="text" placeholder="VD: Nguyễn Văn An" autocomplete="name">
+                        </div>
+                        <div class="field">
+                            <label for="customerEmail">Email khách hàng</label>
+                            <input id="customerEmail" type="email" placeholder="VD: an@example.com" autocomplete="email">
+                        </div>
+                        <button class="btn btn-primary btn-block" id="btnCheckout" type="button">
+                            <span class="btn-label">Đặt hàng &amp; chạy quy trình</span>
+                        </button>
+                        <p class="hint">Hệ thống gọi tuần tự 8 bước: tạo đơn, thêm mặt hàng, cập nhật tồn kho, xác nhận thanh toán/vận chuyển, tạo báo cáo và thống kê.</p>
+                    </div>
+
+                    <div class="card workflow-card">
+                        <div class="card-head">
+                            <h3>Tiến trình quy trình</h3>
+                            <span class="workflow-state" id="workflowState">Chờ đặt hàng</span>
+                        </div>
+                        <ol class="steps" id="workflowSteps"></ol>
+                        <div id="workflowResult"></div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ================= TAB ĐƠN HÀNG ================= -->
+        <section class="tab-panel" id="tab-orders">
+            <div class="panel-head">
+                <div>
+                    <h2>Đơn hàng</h2>
+                    <p class="sub">Theo dõi đơn và cập nhật trạng thái thanh toán / vận chuyển (PUT /orders/:id)</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btnRefreshOrders" type="button">Tải lại</button>
+            </div>
+            <div class="card table-card">
+                <div id="ordersTable"></div>
+            </div>
+        </section>
+
+        <!-- ================= TAB BÁO CÁO ================= -->
+        <section class="tab-panel" id="tab-reports">
+            <div class="panel-head">
+                <div>
+                    <h2>Báo cáo &amp; thống kê</h2>
+                    <p class="sub">Dữ liệu tổng hợp từ Reporting Service</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btnRefreshReports" type="button">Tải lại</button>
+            </div>
+            <div class="kpi-grid" id="kpiGrid"></div>
+            <div class="card table-card">
+                <div class="card-head">
+                    <h3>Báo cáo đơn hàng</h3>
+                    <span class="sub" id="orderReportsCount"></span>
+                </div>
+                <div id="orderReportsTable"></div>
+            </div>
+            <div class="card table-card">
+                <div class="card-head">
+                    <h3>Báo cáo sản phẩm</h3>
+                    <span class="sub" id="productReportsCount"></span>
+                </div>
+                <div id="productReportsTable"></div>
+            </div>
+        </section>
+
+        <!-- ================= TAB KIỂM THỬ API ================= -->
+        <section class="tab-panel" id="tab-api">
+            <div class="panel-head">
+                <div>
+                    <h2>Kiểm thử API</h2>
+                    <p class="sub">Gọi trực tiếp các endpoint như Postman ngay trên trình duyệt</p>
+                </div>
+            </div>
+            <div class="api-layout">
+                <div class="card api-presets">
+                    <h3>Endpoint nhanh</h3>
+                    <div id="apiPresets" class="preset-list"></div>
+                </div>
+                <div class="card api-console">
+                    <div class="api-bar">
+                        <select id="apiMethod" aria-label="Phương thức HTTP">
+                            <option>GET</option>
+                            <option>POST</option>
+                            <option>PUT</option>
+                            <option>DELETE</option>
+                        </select>
+                        <input id="apiUrl" type="text" placeholder="http://localhost:5001/products" spellcheck="false" aria-label="URL">
+                        <button class="btn btn-primary" id="btnApiSend" type="button">Gửi</button>
+                    </div>
+                    <div class="api-auth-row">
+                        <label class="check"><input type="checkbox" id="apiAuth" checked> Gửi kèm token Bearer</label>
+                        <span class="hint" id="apiTokenHint"></span>
+                    </div>
+                    <div class="field">
+                        <label for="apiBody">Body (JSON)</label>
+                        <textarea id="apiBody" rows="6" spellcheck="false" placeholder='{ "customer_name": "...", "customer_email": "..." }'></textarea>
+                    </div>
+                    <div class="api-response-head">
+                        <span>Phản hồi</span>
+                        <span id="apiMeta" class="api-meta"></span>
+                    </div>
+                    <pre id="apiResponse" class="code-block">Chưa có phản hồi.</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB NHẬT KÝ ================= -->
+        <section class="tab-panel" id="tab-log">
+            <div class="panel-head">
+                <div>
+                    <h2>Nhật ký gọi API</h2>
+                    <p class="sub">Toàn bộ request / response của phiên làm việc (mới nhất ở trên)</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btnClearLog" type="button">Xóa nhật ký</button>
+            </div>
+            <div id="logList" class="log-list"></div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <span>SOA Express API · Auth :5000 · Product :5001 · Order :5002 · Reporting :5003 · Client :5004</span>
+    </footer>
+
+    <div class="modal-backdrop hidden" id="modalBackdrop">
+        <div class="modal" id="modalBox" role="dialog" aria-modal="true">
+            <div class="modal-head">
+                <h3 id="modalTitle"></h3>
+                <button class="icon-btn" id="modalClose" type="button" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

@@ -291,7 +291,7 @@ const reportController = {
     // POST /reports/products: Tạo báo cáo sản phẩm mới dựa trên dữ liệu từ Product Service và Order Service
     createProductReport: async (req, res) => {
         try {
-            const { product_id, order_report_id, cost, cost_rate } = req.body;
+            const { product_id, order_report_id, total_sold, revenue, cost, cost_rate } = req.body;
             const parsedProductId = parseInt(product_id, 10);
 
             if (isNaN(parsedProductId)) {
@@ -330,20 +330,35 @@ const reportController = {
             }
 
             const matchingItems = orderItems.filter(item => item.product_id === parsedProductId);
-            const totalSold = matchingItems.reduce((sum, item) => sum + (parseInt(item.quantity, 10) || 0), 0);
-            const revenue = matchingItems.reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0);
+            const serviceTotalSold = matchingItems.reduce((sum, item) => sum + (parseInt(item.quantity, 10) || 0), 0);
+            const serviceRevenue = matchingItems.reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0);
 
-            // Tính chi phí và lợi nhuận
+            // Bài thực hành 6: ưu tiên số liệu do client gửi lên (tính từ đơn hàng vừa đặt);
+            // nếu client không truyền thì tổng hợp thực tế từ Order Service (giữ nguyên hành vi Bài thực hành 5)
+            const bodyTotalSold = parseInt(total_sold, 10);
+            const bodyRevenue = parseFloat(revenue);
+
+            const resolvedTotalSold = (total_sold !== undefined && total_sold !== null && !isNaN(bodyTotalSold) && bodyTotalSold >= 0)
+                ? bodyTotalSold
+                : serviceTotalSold;
+            const resolvedRevenue = (revenue !== undefined && revenue !== null && !isNaN(bodyRevenue) && bodyRevenue >= 0)
+                ? parseFloat(bodyRevenue.toFixed(2))
+                : parseFloat(serviceRevenue.toFixed(2));
+
+            // Tính chi phí và lợi nhuận theo thứ tự ưu tiên:
+            // 1) cost do client truyền (giá gốc × số lượng) -> 2) cost_rate -> 3) giá vốn sản phẩm (product.cost) -> 4) mặc định 70% doanh thu
             let calculatedCost;
-            if (cost !== undefined && !isNaN(parseFloat(cost))) {
+            if (cost !== undefined && cost !== null && !isNaN(parseFloat(cost))) {
                 calculatedCost = parseFloat(parseFloat(cost).toFixed(2));
-            } else if (cost_rate !== undefined && !isNaN(parseFloat(cost_rate))) {
-                calculatedCost = parseFloat((revenue * parseFloat(cost_rate)).toFixed(2));
+            } else if (cost_rate !== undefined && cost_rate !== null && !isNaN(parseFloat(cost_rate))) {
+                calculatedCost = parseFloat((resolvedRevenue * parseFloat(cost_rate)).toFixed(2));
+            } else if (product.cost !== undefined && product.cost !== null && !isNaN(parseFloat(product.cost))) {
+                calculatedCost = parseFloat((parseFloat(product.cost) * resolvedTotalSold).toFixed(2));
             } else {
-                calculatedCost = parseFloat((revenue * 0.7).toFixed(2)); // Mặc định 70% giá vốn
+                calculatedCost = parseFloat((resolvedRevenue * 0.7).toFixed(2)); // Mặc định 70% giá bán là giá vốn
             }
 
-            const profit = parseFloat((revenue - calculatedCost).toFixed(2));
+            const profit = parseFloat((resolvedRevenue - calculatedCost).toFixed(2));
 
             const productReports = readProductReports();
             const nextId = productReports.length > 0 ? Math.max(...productReports.map(pr => pr.id || 0)) + 1 : 1;
@@ -354,8 +369,8 @@ const reportController = {
                 product_id: parsedProductId,
                 product_name: product.name, // Lưu tên sản phẩm để báo cáo trực quan
                 stock_quantity: product.quantity, // Số lượng tồn kho hiện tại
-                total_sold: totalSold,
-                revenue: parseFloat(revenue.toFixed(2)),
+                total_sold: resolvedTotalSold,
+                revenue: resolvedRevenue,
                 cost: calculatedCost,
                 profit: profit,
                 created_at: new Date().toISOString()

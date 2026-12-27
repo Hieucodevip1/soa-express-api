@@ -7,6 +7,16 @@ const {
     updateProductStock
 } = require('../utils/orderDb');
 
+// Xác định đơn giá tại thời điểm đặt hàng (Bài thực hành 6):
+// ưu tiên unit_price hợp lệ do client gửi lên, nếu không có thì lấy giá hiện tại từ Product Service
+const resolveUnitPrice = (rawUnitPrice, product) => {
+    const parsed = parseFloat(rawUnitPrice);
+    if (rawUnitPrice !== undefined && rawUnitPrice !== null && !isNaN(parsed) && parsed > 0) {
+        return parseFloat(parsed.toFixed(2));
+    }
+    return parseFloat(Number(product.price).toFixed(2));
+};
+
 const orderItemController = {
     // 1. GET /order_items: Lấy danh sách tất cả mặt hàng trong đơn hàng
     getAllOrderItems: (req, res) => {
@@ -73,7 +83,7 @@ const orderItemController = {
     // 3. POST /order_items: Tạo mặt hàng mới cho đơn hàng (kiểm tra tồn kho qua Product Service)
     createOrderItem: async (req, res) => {
         try {
-            const { order_id, product_id, quantity } = req.body;
+            const { order_id, product_id, quantity, unit_price } = req.body;
 
             const parsedOrderId = parseInt(order_id, 10);
             const parsedProductId = parseInt(product_id, 10);
@@ -125,7 +135,7 @@ const orderItemController = {
             // Tạo item mới
             const items = readOrderItems();
             const nextId = items.length > 0 ? Math.max(...items.map(i => i.id || 0)) + 1 : 1;
-            const unitPrice = parseFloat(Number(product.price).toFixed(2));
+            const unitPrice = resolveUnitPrice(unit_price, product);
             const totalPrice = parseFloat((unitPrice * parsedQuantity).toFixed(2));
 
             const newItem = {

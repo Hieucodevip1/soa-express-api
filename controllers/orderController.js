@@ -9,6 +9,16 @@ const {
 
 const ALLOWED_STATUSES = ['pending', 'completed', 'cancelled'];
 
+// Xác định đơn giá tại thời điểm đặt hàng (Bài thực hành 6):
+// ưu tiên unit_price hợp lệ do client gửi lên, nếu không có thì lấy giá hiện tại từ Product Service
+const resolveUnitPrice = (rawUnitPrice, product) => {
+    const parsed = parseFloat(rawUnitPrice);
+    if (rawUnitPrice !== undefined && rawUnitPrice !== null && !isNaN(parsed) && parsed > 0) {
+        return parseFloat(parsed.toFixed(2));
+    }
+    return parseFloat(Number(product.price).toFixed(2));
+};
+
 const orderController = {
     // 1. GET /orders: Lấy danh sách tất cả các đơn hàng
     getAllOrders: (req, res) => {
@@ -96,18 +106,22 @@ const orderController = {
                 });
             }
 
-            if (!Array.isArray(items) || items.length === 0) {
+            // Bài thực hành 6: cho phép tạo đơn hàng rỗng trước, sau đó thêm từng mặt hàng
+            // bằng POST /order_items (đúng quy trình: POST /orders -> POST /order_items -> PUT /products/:id).
+            // Nếu client truyền kèm items thì vẫn hoạt động như Bài thực hành 4.
+            if (items !== undefined && !Array.isArray(items)) {
                 return res.status(400).json({
                     success: false,
-                    message: 'Danh sách mặt hàng (items) là bắt buộc và phải có ít nhất 1 sản phẩm'
+                    message: 'Danh sách mặt hàng (items) phải là một mảng'
                 });
             }
 
+            const inputItems = Array.isArray(items) ? items : [];
             const authHeader = req.headers['authorization'];
             const checkedProducts = [];
 
             // Kiểm tra tồn kho cho từng sản phẩm từ Product Service (SOA)
-            for (const item of items) {
+            for (const item of inputItems) {
                 const productId = parseInt(item.product_id, 10);
                 const quantity = parseInt(item.quantity, 10);
 
@@ -144,7 +158,8 @@ const orderController = {
 
                 checkedProducts.push({
                     product,
-                    quantity
+                    quantity,
+                    unit_price: item.unit_price
                 });
             }
 
@@ -160,7 +175,7 @@ const orderController = {
 
             for (const checked of checkedProducts) {
                 const { product, quantity } = checked;
-                const unitPrice = parseFloat(Number(product.price).toFixed(2));
+                const unitPrice = resolveUnitPrice(checked.unit_price, product);
                 const totalPrice = parseFloat((unitPrice * quantity).toFixed(2));
                 totalAmount += totalPrice;
 
@@ -200,7 +215,9 @@ const orderController = {
 
             return res.status(201).json({
                 success: true,
-                message: 'Tạo đơn hàng mới thành công (Đã kiểm tra và cập nhật tồn kho)',
+                message: newOrderItems.length > 0
+                    ? 'Tạo đơn hàng mới thành công (Đã kiểm tra và cập nhật tồn kho)'
+                    : 'Tạo đơn hàng mới thành công (Chưa có mặt hàng, hãy thêm bằng POST /order_items)',
                 data: {
                     ...newOrder,
                     items: newOrderItems

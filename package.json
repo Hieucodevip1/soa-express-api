@@ -10,9 +10,13 @@
     "dev:product": "nodemon product-service.js",
     "start:order": "node order-service.js",
     "dev:order": "nodemon order-service.js",
-    "start:report": "node report-service.js",
-    "dev:report": "nodemon report-service.js",
-    "test": "node test-services.js"
+        "start:report": "node report-service.js",
+        "dev:report": "nodemon report-service.js",
+        "start:client": "node client-server.js",
+        "dev:client": "nodemon client-server.js",
+        "start:all": "node start-all.js",
+        "test": "node test-services.js",
+        "test:workflow": "node test-workflow.js"
   },
   "keywords": [],
   "author": "",
