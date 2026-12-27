@@ -5,6 +5,7 @@ const {
     saveProductReports,
     getOrderFromOrderService,
     getAllOrderItemsFromOrderService,
+    getAllOrdersFromOrderService,
     getProductFromProductService,
     getAllProductsFromProductService
 } = require('../utils/reportDb');
@@ -159,6 +160,7 @@ const reportController = {
                         id: nextProductReportId++,
                         order_report_id: newOrderReport.id,
                         product_id: item.product_id,
+                        product_name: item.product_name || null,
                         total_sold: item.quantity,
                         revenue: itemRevenue,
                         cost: itemCost,
@@ -438,34 +440,89 @@ const reportController = {
             const ordersReports = readOrdersReports();
             const productReports = readProductReports();
 
-            // Tổng hợp từ orders_reports
-            const totalRevenue = ordersReports.reduce((sum, r) => sum + (parseFloat(r.total_revenue) || 0), 0);
-            const totalCost = ordersReports.reduce((sum, r) => sum + (parseFloat(r.total_cost) || 0), 0);
-            const totalProfit = ordersReports.reduce((sum, r) => sum + (parseFloat(r.total_profit) || 0), 0);
+            // Mỗi đơn hàng chỉ tính báo cáo mới nhất (tránh cộng trùng khi một đơn được tạo nhiều báo cáo)
+            const latestReportByOrder = new Map();
+            for (const report of ordersReports) {
+                const current = latestReportByOrder.get(report.order_id);
+                if (!current || (Number(report.id) || 0) > (Number(current.id) || 0)) {
+                    latestReportByOrder.set(report.order_id, report);
+                }
+            }
+            const effectiveOrderReports = Array.from(latestReportByOrder.values());
 
-            // Tổng hợp số lượng hàng đã bán
-            const totalSold = productReports.reduce((sum, pr) => sum + (parseInt(pr.total_sold, 10) || 0), 0);
+            const totalRevenue = effectiveOrderReports.reduce((sum, r) => sum + (parseFloat(r.total_revenue) || 0), 0);
+            const totalCost = effectiveOrderReports.reduce((sum, r) => sum + (parseFloat(r.total_cost) || 0), 0);
+            const totalProfit = effectiveOrderReports.reduce((sum, r) => sum + (parseFloat(r.total_profit) || 0), 0);
 
-            // Gọi Product Service để lấy tổng số lượng hàng tồn kho
+            // Lấy thông tin tồn kho thực tế từ Product Service
+            let totalProducts = 0;
             let totalStock = 0;
+            let stockDetails = [];
             try {
                 const products = await getAllProductsFromProductService(authHeader);
-                totalStock = products.reduce((sum, p) => sum + (parseInt(p.quantity, 10) || 0), 0);
+                totalProducts = products.length;
+                stockDetails = products.map(p => {
+                    const quantity = parseInt(p.quantity, 10) || 0;
+                    const price = parseFloat(p.price) || 0;
+                    const rawCost = (p.cost !== undefined && p.cost !== null) ? p.cost : price * 0.7;
+                    const cost = parseFloat(rawCost) || 0;
+                    return {
+                        id: p.id,
+                        name: p.name,
+                        quantity,
+                        price,
+                        cost,
+                        stock_value: parseFloat((quantity * price).toFixed(2))
+                    };
+                });
+                totalStock = stockDetails.reduce((sum, p) => sum + p.quantity, 0);
             } catch (err) {
                 console.warn('[SOA Warning] Không lấy được thông tin tồn kho:', err.message);
+            }
+
+            // Số lượng đã bán + thống kê đơn hàng: lấy từ Order Service (chỉ tính đơn đã hoàn tất)
+            // Tránh cộng trùng giữa báo cáo chi tiết theo đơn và báo cáo tổng hợp theo sản phẩm
+            let totalSold = 0;
+            let orderStats = { total_orders: 0, completed_orders: 0, pending_orders: 0, cancelled_orders: 0 };
+            try {
+                const [orders, orderItems] = await Promise.all([
+                    getAllOrdersFromOrderService(authHeader),
+                    getAllOrderItemsFromOrderService(authHeader)
+                ]);
+                orderStats.total_orders = orders.length;
+                orderStats.completed_orders = orders.filter(o => o.status === 'completed').length;
+                orderStats.pending_orders = orders.filter(o => o.status === 'pending').length;
+                orderStats.cancelled_orders = orders.filter(o => o.status === 'cancelled').length;
+
+                const completedOrderIds = new Set(orders.filter(o => o.status === 'completed').map(o => o.id));
+                totalSold = orderItems
+                    .filter(item => completedOrderIds.has(item.order_id))
+                    .reduce((sum, item) => sum + (parseInt(item.quantity, 10) || 0), 0);
+            } catch (err) {
+                console.warn('[SOA Warning] Không lấy được dữ liệu đơn hàng, dùng báo cáo chi tiết theo đơn thay thế:', err.message);
+                // Dự phòng: chỉ cộng các dòng báo cáo sản phẩm gắn với báo cáo đơn (không cộng báo cáo tổng hợp)
+                totalSold = productReports
+                    .filter(pr => pr.order_report_id !== null && pr.order_report_id !== undefined)
+                    .reduce((sum, pr) => sum + (parseInt(pr.total_sold, 10) || 0), 0);
             }
 
             return res.status(200).json({
                 success: true,
                 message: 'Báo cáo thống kê tổng quan hệ thống',
                 data: {
-                    total_stock: totalStock, // Số lượng hàng tồn
-                    total_sold: totalSold,   // Số lượng hàng bán được
+                    total_products: totalProducts, // Số sản phẩm trong hệ thống
+                    total_stock: totalStock,       // Tổng số lượng hàng tồn (đơn vị)
+                    total_sold: totalSold,         // Số lượng đã bán (tính trên đơn hoàn tất)
                     total_revenue: parseFloat(totalRevenue.toFixed(2)), // Doanh thu
                     total_cost: parseFloat(totalCost.toFixed(2)),       // Chi phí
                     total_profit: parseFloat(totalProfit.toFixed(2)),   // Lợi nhuận
-                    orders_count: ordersReports.length,
-                    product_reports_count: productReports.length
+                    orders_count: effectiveOrderReports.length,          // Số đơn đã có báo cáo
+                    product_reports_count: productReports.length,
+                    total_orders: orderStats.total_orders,
+                    completed_orders: orderStats.completed_orders,
+                    pending_orders: orderStats.pending_orders,
+                    cancelled_orders: orderStats.cancelled_orders,
+                    stock_details: stockDetails
                 }
             });
         } catch (error) {

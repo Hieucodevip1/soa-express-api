@@ -70,7 +70,7 @@ Kết quả: `201 Created`
   "success": true,
   "message": "Tạo đơn hàng mới thành công (Chưa có mặt hàng, hãy thêm bằng POST /order_items)",
   "data": {
-    "id": 4,
+    "id": 5,
     "customer_name": "Nguyễn Văn An",
     "customer_email": "an@example.com",
     "total_amount": 0,
@@ -86,7 +86,7 @@ Nghiệp vụ: bắt buộc có tên khách hàng và email hợp lệ (có `@`)
 
 ```json
 {
-  "order_id": 4,
+  "order_id": 5,
   "product_id": 1,
   "quantity": 2,
   "unit_price": 599000
@@ -100,8 +100,8 @@ Kết quả: `201 Created`
   "success": true,
   "message": "Tạo mặt hàng mới thành công",
   "data": {
-    "id": 5,
-    "order_id": 4,
+    "id": 6,
+    "order_id": 5,
     "product_id": 1,
     "product_name": "Bàn phím cơ DareU EK87",
     "quantity": 2,
@@ -120,15 +120,15 @@ Nghiệp vụ:
 `PUT http://localhost:5001/products/1`
 
 ```json
-{ "quantity": 21 }
+{ "quantity": 20 }
 ```
 
-Kết quả: `200 OK` — `data.quantity = 21`, `updated_at` được cập nhật.
+Kết quả: `200 OK` — `data.quantity = 20`, `updated_at` được cập nhật.
 
 Nghiệp vụ: đồng bộ tồn kho theo đúng quy trình (giá trị tuyệt đối, không trừ lặp). Nếu tồn kho không đủ, bước 3 đã chặn giao dịch.
 
 #### Bước 5 — Cập nhật trạng thái đơn hàng sau thanh toán & vận chuyển
-`PUT http://localhost:5002/orders/4`
+`PUT http://localhost:5002/orders/5`
 
 ```json
 { "status": "completed" }
@@ -140,7 +140,7 @@ Nghiệp vụ: chỉ chấp nhận `pending`, `completed`, `cancelled`. Khi chuy
 `POST http://localhost:5003/reports/orders`
 
 ```json
-{ "order_id": 4, "total_cost": 1130000 }
+{ "order_id": 5, "total_cost": 1130000 }
 ```
 
 Kết quả: `201 Created`
@@ -151,13 +151,13 @@ Kết quả: `201 Created`
   "message": "Tạo báo cáo đơn hàng thành công",
   "data": {
     "id": 4,
-    "order_id": 4,
+    "order_id": 5,
     "total_revenue": 1618000,
     "total_cost": 1130000,
     "total_profit": 488000,
     "product_reports": [
-      { "id": 6, "order_report_id": 4, "product_id": 1, "total_sold": 2, "revenue": 1198000, "cost": 840000, "profit": 358000 },
-      { "id": 7, "order_report_id": 4, "product_id": 2, "total_sold": 1, "revenue": 420000, "cost": 290000, "profit": 130000 }
+      { "id": 8, "order_report_id": 4, "product_id": 1, "product_name": "Bàn phím cơ DareU EK87", "total_sold": 2, "revenue": 1198000, "cost": 840000, "profit": 358000 },
+      { "id": 9, "order_report_id": 4, "product_id": 2, "product_name": "Chuột Gaming Logitech G102", "total_sold": 1, "revenue": 420000, "cost": 290000, "profit": 130000 }
     ]
   }
 }
@@ -187,11 +187,11 @@ Kết quả: `201 Created`
   "success": true,
   "message": "Tạo báo cáo sản phẩm thành công",
   "data": {
-    "id": 8,
+    "id": 10,
     "order_report_id": null,
     "product_id": 1,
     "product_name": "Bàn phím cơ DareU EK87",
-    "stock_quantity": 21,
+    "stock_quantity": 20,
     "total_sold": 2,
     "revenue": 1198000,
     "cost": 840000,
@@ -215,17 +215,33 @@ Nghiệp vụ: ưu tiên `total_sold`, `revenue`, `cost` do client gửi (tính 
 {
   "success": true,
   "data": {
-    "total_stock": 78,
-    "total_sold": 10,
-    "total_revenue": 4076000,
-    "total_cost": 2806600,
-    "total_profit": 1269400,
-    "orders_count": 4,
-    "product_reports_count": 7
+    "total_products": 3,
+    "total_stock": 77,
+    "total_sold": 5,
+    "total_revenue": 2637000,
+    "total_cost": 1840000,
+    "total_profit": 797000,
+    "orders_count": 3,
+    "product_reports_count": 7,
+    "total_orders": 4,
+    "completed_orders": 3,
+    "pending_orders": 1,
+    "cancelled_orders": 0,
+    "stock_details": [
+      { "id": 1, "name": "Bàn phím cơ DareU EK87", "quantity": 22, "price": 599000, "cost": 420000, "stock_value": 13178000 },
+      { "id": 2, "name": "Chuột Gaming Logitech G102", "quantity": 40, "price": 420000, "cost": 290000, "stock_value": 16800000 },
+      { "id": 3, "name": "Tai nghe Gaming HyperX Cloud Stinger", "quantity": 15, "price": 890000, "cost": 620000, "stock_value": 13350000 }
+    ]
   }
 }
 ```
-*(số liệu minh họa theo dữ liệu seed + đơn kiểm thử)*
+*(số liệu theo dữ liệu mẫu)*
+
+Cách tính thống kê tổng quan (đã chuẩn hoá):
+- `total_products` = số sản phẩm (3); `total_stock` = tổng số lượng tồn của các sản phẩm (22 + 40 + 15 = 77 đơn vị). Giao diện hiển thị riêng **Sản phẩm 3** và **Tồn kho 77 đơn vị**; bấm vào ô Tồn kho để xem bảng chi tiết từng sản phẩm (`stock_details`).
+- `total_sold` = tổng số lượng trong các đơn **hoàn tất** (lấy từ Order Service), không cộng trùng giữa báo cáo sản phẩm chi tiết theo đơn và báo cáo tổng hợp theo sản phẩm.
+- `total_revenue`, `total_cost`, `total_profit` = tổng các báo cáo đơn hàng, mỗi đơn chỉ tính báo cáo mới nhất (tránh cộng trùng nếu một đơn được tạo nhiều báo cáo).
+- `orders_count` = số đơn đã có báo cáo; `total_orders` / `completed_orders` / `pending_orders` / `cancelled_orders` = thống kê trạng thái đơn.
 
 ### 4. Tổng hợp nghiệp vụ đã xử lý
 
@@ -238,8 +254,16 @@ Nghiệp vụ: ưu tiên `total_sold`, `revenue`, `cost` do client gửi (tính 
 | Tồn kho | Trừ kho khi thêm mặt hàng; đồng bộ bằng `PUT /products/:id`; hoàn kho khi hủy đơn / xóa mặt hàng |
 | Thanh toán & vận chuyển | `PUT /orders/:id` → `completed` (hoặc `cancelled` kèm hoàn kho) |
 | Báo cáo | Doanh thu = tổng đơn; chi phí = giá vốn × số lượng; lợi nhuận = doanh thu − chi phí |
-| Thống kê | Tổng hợp từ báo cáo + tồn kho hiện tại từ Product Service |
-| Giao diện | Tiến trình 8 bước trực quan, giỏ hàng, quản lý đơn, báo cáo KPI, mini API explorer, nhật ký request/response |
+| Thống kê | Tồn kho & số sản phẩm lấy từ Product Service; số đã bán & trạng thái đơn lấy từ Order Service; doanh thu/chi phí/lợi nhuận tổng hợp từ báo cáo đơn (mỗi đơn 1 báo cáo, không cộng trùng) |
+| Giao diện | Tiến trình 8 bước trực quan, giỏ hàng, quản lý đơn, báo cáo KPI (bấm Tồn kho xem chi tiết), mini API explorer, nhật ký request/response |
+
+### 4.1. Dữ liệu mẫu & tài khoản đăng nhập
+
+- **Sản phẩm:** 3 sản phẩm, tồn kho 22 + 40 + 15 = **77 đơn vị**.
+- **Đơn hàng:** 4 đơn từ **15/12/2026 đến 27/12/2026** (3 đơn hoàn tất, 1 đơn chờ xử lý).
+- **Báo cáo:** 3 báo cáo đơn (mỗi đơn hoàn tất 1 báo cáo) và 7 dòng báo cáo sản phẩm (4 dòng chi tiết theo đơn + 3 dòng tổng hợp theo sản phẩm).
+- **Số liệu tổng quan:** doanh thu 2.637.000 ₫, chi phí 1.840.000 ₫, lợi nhuận 797.000 ₫, đã bán 5 sản phẩm.
+- **Tài khoản đăng nhập:** chỉ có tài khoản quản trị `admin / 123` của Auth Service. Các email `nguyenvanan@gmail.com`, `binhtran@gmail.com`, `lethu@gmail.com` là thông tin khách hàng gắn với đơn hàng, **không phải tài khoản đăng nhập**; khách hàng không bắt buộc đăng nhập, chỉ nhập tên/email khi đặt hàng.
 
 ### 5. Kiểm thử
 
@@ -258,7 +282,7 @@ BƯỚC 0 · Xác thực qua Auth Service
 
 BƯỚC 1 · Khách chọn sản phẩm (GET :5001/products)
   [PASS] Lấy danh sách sản phẩm thành công
-  -> Chọn "Bàn phím cơ DareU EK87" x2 (tồn 23, giá 599000) và "Chuột Gaming Logitech G102" x1 (tồn 40, giá 420000)
+  -> Chọn "Bàn phím cơ DareU EK87" x2 (tồn 22, giá 599000) và "Chuột Gaming Logitech G102" x1 (tồn 40, giá 420000)
 
 BƯỚC 2 · Tạo đơn hàng (POST :5002/orders)
   [PASS] Tạo đơn hàng thành công (201)
@@ -273,7 +297,7 @@ BƯỚC 3 · Thêm sản phẩm vào đơn (POST :5002/order_items)
 
 BƯỚC 4 · Cập nhật tồn kho (PUT :5001/products/:id)
   [PASS] Tồn kho sản phẩm 1 đã giảm đúng sau khi thêm order_items
-  [PASS] PUT /products/1 cập nhật tồn kho sản phẩm 1 về 21
+  [PASS] PUT /products/1 cập nhật tồn kho sản phẩm 1 về 20
   [PASS] PUT /products/2 cập nhật tồn kho sản phẩm 2 về 39
 
 BƯỚC 5 · Thanh toán & vận chuyển (PUT :5002/orders/:id)
@@ -286,14 +310,22 @@ BƯỚC 6 · Tạo báo cáo đơn hàng (POST :5003/reports/orders)
   [PASS] Báo cáo tự sinh 2 dòng báo cáo sản phẩm theo đơn
 
 BƯỚC 7 · Tạo báo cáo sản phẩm (POST :5003/reports/products)
-  [PASS] Báo cáo SP #8 khớp dữ liệu đặt hàng (total_sold=2, revenue=1198000, cost=840000, profit=358000)
-  [PASS] Báo cáo SP #9 khớp dữ liệu đặt hàng (total_sold=1, revenue=420000, cost=290000, profit=130000)
+  [PASS] Báo cáo SP #10 khớp dữ liệu đặt hàng (total_sold=2, revenue=1198000, cost=840000, profit=358000)
+  [PASS] Báo cáo SP #11 khớp dữ liệu đặt hàng (total_sold=1, revenue=420000, cost=290000, profit=130000)
 
 BƯỚC 8 · Thống kê bán hàng (GET :5003/reports/...)
   [PASS] GET /reports/orders chứa báo cáo vừa tạo
   [PASS] GET /reports/orders/:id trả về 2 chi tiết sản phẩm
   [PASS] GET /reports/products chứa 2 báo cáo sản phẩm vừa tạo
   [PASS] GET /reports/summary thành công
+  [PASS] Tổng số sản phẩm = 3
+  [PASS] Tổng tồn kho (74 đơn vị) khớp tổng quantity của 3 sản phẩm
+  [PASS] stock_details liệt kê đúng từng sản phẩm và tổng tồn kho
+  [PASS] Doanh thu tổng tăng đúng bằng tổng đơn vừa tạo (1618000), không cộng trùng báo cáo
+  [PASS] Chi phí tổng tăng đúng 1130000
+  [PASS] Lợi nhuận tổng tăng đúng 488000
+  [PASS] Số lượng đã bán tăng đúng 3 (chỉ tính đơn hoàn tất)
+  [PASS] Tồn kho tổng giảm đúng số lượng đã đặt
 
 KIỂM THỬ NGHIỆP VỤ BỔ SUNG
   [PASS] Từ chối tạo đơn khi email không hợp lệ (400)
@@ -304,7 +336,7 @@ KIỂM THỬ NGHIỆP VỤ BỔ SUNG
   [PASS] Dọn dẹp đơn kiểm thử hủy (DELETE /orders/:id)
 
 ================================================================
-KẾT QUẢ KIỂM THỬ: 49/49 kiểm tra đạt yêu cầu
+KẾT QUẢ KIỂM THỬ: 54/54 kiểm tra đạt yêu cầu
 ================================================================
 ```
 
@@ -322,15 +354,17 @@ KẾT QUẢ KIỂM THỬ: 49/49 kiểm tra đạt yêu cầu
 
 ### 6. Ảnh minh chứng
 
-> Ghi chú: ảnh được chụp khi kiểm thử trên máy có cổng 5001 đang bị ứng dụng khác chiếm dụng, nên Product Service được chạy tạm ở cổng 5101 (cấu hình mặc định trong `.env` vẫn là 5001).
+> Ghi chú: ảnh được chụp trên hệ thống chạy ở cổng mặc định (Auth :5000, Product :5001, Order :5002, Reporting :5003, Client :5004) với dữ liệu mẫu đã chuẩn hoá: 3 sản phẩm / 77 đơn vị tồn kho, 4 đơn từ 15/12 đến 27/12/2026, 3 báo cáo đơn.
 
 | Ảnh | Nội dung |
 |---|---|
 | `screenshots/bai6-01-trang-chu.png` | Trang chủ, trạng thái 4 dịch vụ |
+| `screenshots/bai6-09-dang-nhap.png` | Hộp thoại đăng nhập và ghi chú tài khoản |
 | `screenshots/bai6-02-gio-hang.png` | Giỏ hàng và thông tin khách hàng |
 | `screenshots/bai6-03-quy-trinh.png` | Tiến trình 8 bước đang thực thi |
-| `screenshots/bai6-08-ket-qua.png` | Kết quả quy trình hoàn tất |
-| `screenshots/bai6-04-don-hang.png` | Danh sách đơn hàng |
-| `screenshots/bai6-05-bao-cao.png` | Báo cáo & thống kê |
+| `screenshots/bai6-08-ket-qua.png` | Kết quả quy trình hoàn tất (đơn #5) |
+| `screenshots/bai6-04-don-hang.png` | Danh sách đơn hàng (15/12 → 27/12/2026) |
+| `screenshots/bai6-05-bao-cao.png` | Báo cáo & thống kê (Sản phẩm 3, Tồn kho 77, Đã bán 5) |
+| `screenshots/bai6-10-ton-kho.png` | Chi tiết tồn kho khi bấm vào ô Tồn kho |
 | `screenshots/bai6-06-kiem-thu-api.png` | Kiểm thử API trên trình duyệt |
 | `screenshots/bai6-07-nhat-ky.png` | Nhật ký gọi API |

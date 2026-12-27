@@ -247,6 +247,12 @@ async function runWorkflowTests() {
     const authCheck = await call('GET', `${URLS.auth}/auth`, { token });
     ensure(authCheck.status === 200 && authCheck.data.success === true, 'Token hợp lệ khi xác thực tại GET /auth');
 
+    // Ghi nhận số liệu tổng quan ban đầu để so sánh mức tăng sau khi chạy quy trình
+    const baselineSummaryRes = await call('GET', `${URLS.report}/reports/summary`, { token });
+    const baseline = (baselineSummaryRes.status === 200 && baselineSummaryRes.data && baselineSummaryRes.data.data)
+        ? baselineSummaryRes.data.data
+        : null;
+
     /* ---------- BƯỚC 1: CHỌN SẢN PHẨM ---------- */
     section('BƯỚC 1 · Khách chọn sản phẩm (GET :5001/products)');
     const productsRes = await call('GET', `${URLS.product}/products`, { token });
@@ -403,9 +409,35 @@ async function runWorkflowTests() {
     const summary = await call('GET', `${URLS.report}/reports/summary`, { token });
     ensure(summary.status === 200 && summary.data && summary.data.data, 'GET /reports/summary thành công');
     const s = summary.data.data;
-    check(Number(s.total_revenue) >= expectedTotal, `Tổng doanh thu hệ thống (${s.total_revenue}) bao gồm đơn vừa tạo`);
-    check(Number(s.total_profit) > 0, `Tổng lợi nhuận > 0 (${s.total_profit})`);
-    check(Number(s.total_stock) >= 0, `Tổng tồn kho hiện tại = ${s.total_stock}`);
+
+    const productsNow = await call('GET', `${URLS.product}/products`, { token });
+    const currentProducts = productsNow.data.data || [];
+    const currentStock = currentProducts.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+    check(Number(s.total_products) === currentProducts.length,
+        `Tổng số sản phẩm = ${currentProducts.length}`, `nhận ${s.total_products}`);
+    check(Number(s.total_stock) === currentStock,
+        `Tổng tồn kho (${currentStock} đơn vị) khớp tổng quantity của ${currentProducts.length} sản phẩm`, `nhận ${s.total_stock}`);
+    check(Array.isArray(s.stock_details) && s.stock_details.length === currentProducts.length &&
+        s.stock_details.reduce((sum, p) => sum + Number(p.quantity || 0), 0) === currentStock,
+        'stock_details liệt kê đúng từng sản phẩm và tổng tồn kho');
+
+    if (baseline) {
+        check(Number(s.total_revenue) === round2(baseline.total_revenue + expectedTotal),
+            `Doanh thu tổng tăng đúng bằng tổng đơn vừa tạo (${expectedTotal}), không cộng trùng báo cáo`,
+            `trước ${baseline.total_revenue}, sau ${s.total_revenue}`);
+        check(Number(s.total_cost) === round2(baseline.total_cost + totalCost),
+            `Chi phí tổng tăng đúng ${totalCost}`, `trước ${baseline.total_cost}, sau ${s.total_cost}`);
+        check(Number(s.total_profit) === round2(baseline.total_profit + (expectedTotal - totalCost)),
+            `Lợi nhuận tổng tăng đúng ${round2(expectedTotal - totalCost)}`, `trước ${baseline.total_profit}, sau ${s.total_profit}`);
+        check(Number(s.total_sold) === Number(baseline.total_sold) + qty1 + qty2,
+            `Số lượng đã bán tăng đúng ${qty1 + qty2} (chỉ tính đơn hoàn tất)`, `trước ${baseline.total_sold}, sau ${s.total_sold}`);
+        check(Number(s.total_stock) === Number(baseline.total_stock) - qty1 - qty2,
+            'Tồn kho tổng giảm đúng số lượng đã đặt');
+    } else {
+        check(Number(s.total_revenue) >= expectedTotal, `Tổng doanh thu hệ thống (${s.total_revenue}) bao gồm đơn vừa tạo`);
+        check(Number(s.total_profit) > 0, `Tổng lợi nhuận > 0 (${s.total_profit})`);
+        check(Number(s.total_stock) >= 0, `Tổng tồn kho hiện tại = ${s.total_stock}`);
+    }
 
     /* ---------- KIỂM THỬ NGHIỆP VỤ BỔ SUNG ---------- */
     section('KIỂM THỬ NGHIỆP VỤ BỔ SUNG');

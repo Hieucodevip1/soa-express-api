@@ -34,5 +34,14 @@
     "quantity": 2,
     "unit_price": 599000,
     "total_price": 1198000
+  },
+  {
+    "id": 5,
+    "order_id": 4,
+    "product_id": 1,
+    "product_name": "Bàn phím cơ DareU EK87",
+    "quantity": 1,
+    "unit_price": 599000,
+    "total_price": 599000
   }
 ]

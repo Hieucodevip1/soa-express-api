@@ -200,6 +200,7 @@
         $('#productGrid').addEventListener('click', onProductGridClick);
         $('#cartItems').addEventListener('click', onCartClick);
         $('#ordersTable').addEventListener('click', onOrdersTableClick);
+        $('#kpiGrid').addEventListener('click', onKpiClick);
         $('#orderReportsTable').addEventListener('click', onOrderReportsClick);
         $('#productReportsTable').addEventListener('click', onProductReportsClick);
         $('#apiPresets').addEventListener('click', onPresetClick);
@@ -283,7 +284,7 @@
             title: 'Đăng nhập hệ thống',
             bodyHtml: `
                 <form id="loginForm" class="modal-form">
-                    <p class="hint">Xác thực qua Auth Service (${escapeHtml(state.config.authUrl)}). Tài khoản demo: <b>admin</b> / <b>123</b></p>
+                    <p class="hint">Xác thực qua Auth Service (${escapeHtml(state.config.authUrl)}). Tài khoản quản trị demo: <b>admin</b> / <b>123</b>.<br>Email khách hàng trong đơn (nguyenvanan@gmail.com, binhtran@gmail.com, lethu@gmail.com) chỉ là thông tin liên hệ, <b>không phải tài khoản đăng nhập</b>.</p>
                     <div class="field">
                         <label for="loginUser">Tài khoản</label>
                         <input id="loginUser" type="text" value="admin" autocomplete="username" required>
@@ -1073,25 +1074,42 @@
                 kpi.innerHTML = `<div class="card empty-state"><h4>Chưa có dữ liệu thống kê</h4><p>Hãy đặt hàng hoặc nhấn Tải lại để lấy dữ liệu từ Reporting Service.</p></div>`;
             } else {
                 const cards = [
-                    { label: 'Hàng tồn kho', value: summary.total_stock, unit: 'sản phẩm', tone: 'indigo' },
-                    { label: 'Đã bán', value: summary.total_sold, unit: 'sản phẩm', tone: 'teal' },
+                    { label: 'Sản phẩm', value: summary.total_products ?? '—', unit: 'sản phẩm trong hệ thống', tone: 'sky', action: 'products', hint: 'Bấm để mở trang mua hàng' },
+                    { label: 'Tồn kho', value: summary.total_stock ?? 0, unit: 'đơn vị (tổng số lượng)', tone: 'indigo', action: 'stock', hint: 'Bấm để xem chi tiết tồn kho' },
+                    { label: 'Đã bán', value: summary.total_sold ?? 0, unit: 'sản phẩm (đơn hoàn tất)', tone: 'teal' },
                     { label: 'Doanh thu', value: money(summary.total_revenue), tone: 'green' },
                     { label: 'Chi phí', value: money(summary.total_cost), tone: 'amber' },
                     { label: 'Lợi nhuận', value: money(summary.total_profit), tone: 'violet' }
                 ];
-                kpi.innerHTML = cards.map(card => `
-                    <div class="kpi-card tone-${card.tone}">
-                        <span class="kpi-label">${card.label}</span>
-                        <strong class="kpi-value">${typeof card.value === 'number' ? VND.format(card.value) : card.value}</strong>
-                        ${card.unit ? `<span class="kpi-unit">${card.unit}</span>` : ''}
-                    </div>`).join('');
+                kpi.innerHTML = cards.map(card => {
+                    const valueHtml = typeof card.value === 'number' ? VND.format(card.value) : card.value;
+                    if (card.action) {
+                        return `
+                            <button type="button" class="kpi-card kpi-card-btn tone-${card.tone}" data-kpi-action="${card.action}">
+                                <span class="kpi-label">${card.label}</span>
+                                <strong class="kpi-value">${valueHtml}</strong>
+                                ${card.unit ? `<span class="kpi-unit">${card.unit}</span>` : ''}
+                                ${card.hint ? `<span class="kpi-hint">${card.hint}</span>` : ''}
+                            </button>`;
+                    }
+                    return `
+                        <div class="kpi-card tone-${card.tone}">
+                            <span class="kpi-label">${card.label}</span>
+                            <strong class="kpi-value">${valueHtml}</strong>
+                            ${card.unit ? `<span class="kpi-unit">${card.unit}</span>` : ''}
+                        </div>`;
+                }).join('');
             }
         }
 
         const orderWrap = $('#orderReportsTable');
         if (orderWrap) {
             const countEl = $('#orderReportsCount');
-            if (countEl) countEl.textContent = `${orders.length} báo cáo`;
+            if (countEl) {
+                countEl.textContent = summary
+                    ? `${orders.length} báo cáo · ${summary.completed_orders ?? 0}/${summary.total_orders ?? 0} đơn hoàn tất`
+                    : `${orders.length} báo cáo`;
+            }
             if (!orders.length) {
                 orderWrap.innerHTML = `<div class="empty-state">${state.token ? 'Chưa có báo cáo đơn hàng nào.' : 'Đăng nhập để xem báo cáo.'}</div>`;
             } else {
@@ -1133,7 +1151,7 @@
                                         <td><b>#${report.id}</b></td>
                                         <td>
                                             <div class="cell-strong">${escapeHtml(report.product_name || `Sản phẩm #${report.product_id}`)}</div>
-                                            <div class="cell-sub">SP #${report.product_id}${report.order_report_id ? ` · thuộc BC đơn #${report.order_report_id}` : ''}</div>
+                                            <div class="cell-sub">SP #${report.product_id} · ${report.order_report_id ? `Chi tiết theo BC đơn #${report.order_report_id}` : 'Báo cáo tổng hợp theo sản phẩm'}</div>
                                         </td>
                                         <td class="cell-num">${report.total_sold}</td>
                                         <td class="cell-num">${money(report.revenue)}</td>
@@ -1145,6 +1163,58 @@
                         </table>
                     </div>`;
             }
+        }
+    }
+
+    function onKpiClick(event) {
+        const card = event.target.closest('[data-kpi-action]');
+        if (!card) return;
+        const action = card.dataset.kpiAction;
+        if (action === 'products') switchTab('shop');
+        if (action === 'stock') showStockDetail();
+    }
+
+    async function showStockDetail() {
+        try {
+            const res = await api('GET', `${state.config.productUrl}/products`);
+            const products = Array.isArray(res.data) ? res.data : [];
+            state.products = products;
+            renderProducts();
+            renderCart();
+
+            const totalQty = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+            const totalValue = products.reduce((sum, p) => sum + (Number(p.quantity) || 0) * (Number(p.price) || 0), 0);
+            const rows = products.map(p => {
+                const quantity = Number(p.quantity) || 0;
+                return `
+                    <tr>
+                        <td><b>#${p.id}</b></td>
+                        <td>${escapeHtml(p.name)}</td>
+                        <td class="cell-num">${quantity}</td>
+                        <td class="cell-num">${money(p.price)}</td>
+                        <td class="cell-num">${money(quantity * (Number(p.price) || 0))}</td>
+                    </tr>`;
+            }).join('');
+
+            const bodyHtml = `
+                <p class="hint" style="margin-bottom:12px">Tồn kho = tổng số lượng của ${products.length} sản phẩm trong Product Service (lấy trực tiếp tại thời điểm xem).</p>
+                <div class="table-scroll">
+                    <table class="table table-compact">
+                        <thead><tr><th>Mã</th><th>Sản phẩm</th><th class="cell-num">SL tồn</th><th class="cell-num">Giá bán</th><th class="cell-num">Giá trị tồn</th></tr></thead>
+                        <tbody>${rows || '<tr><td colspan="5" class="cell-sub">Chưa có sản phẩm.</td></tr>'}</tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2"><b>Tổng cộng (${products.length} sản phẩm)</b></td>
+                                <td class="cell-num"><b>${totalQty}</b></td>
+                                <td></td>
+                                <td class="cell-num"><b>${money(totalValue)}</b></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>`;
+            openModal({ title: 'Chi tiết tồn kho', bodyHtml, wide: true });
+        } catch (err) {
+            toast(err.message || 'Không lấy được dữ liệu tồn kho', 'err');
         }
     }
 

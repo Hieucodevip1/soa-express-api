@@ -39,6 +39,8 @@ npm run start:all
 # Mở giao diện: http://localhost:5004  (tài khoản demo: admin / 123)
 ```
 
+> **Tài khoản đăng nhập:** chỉ có tài khoản quản trị `admin / 123` của Auth Service. Các email khách hàng như `nguyenvanan@gmail.com`, `binhtran@gmail.com`, `lethu@gmail.com` chỉ là thông tin liên hệ gắn với đơn hàng, **không phải tài khoản đăng nhập** — khách hàng không bắt buộc đăng nhập, chỉ nhập tên/email khi đặt hàng.
+
 Hoặc chạy riêng từng dịch vụ (mỗi lệnh một terminal):
 
 ```bash
@@ -98,7 +100,7 @@ Tất cả API (trừ `POST /login` và `GET /`) đều yêu cầu header `Autho
 | GET | `/reports/products` | Danh sách báo cáo sản phẩm |
 | GET | `/reports/products/:id` | Chi tiết báo cáo sản phẩm |
 | DELETE | `/reports/products/:id` | Xóa báo cáo sản phẩm |
-| GET | `/reports/summary` | Thống kê tổng quan: tồn kho, đã bán, doanh thu, chi phí, lợi nhuận |
+| GET | `/reports/summary` | Thống kê tổng quan: `total_products`, `total_stock`, `total_sold` (đơn hoàn tất), doanh thu/chi phí/lợi nhuận, trạng thái đơn, `stock_details` |
 
 ## 4. Quy trình mua hàng — Bài thực hành 6
 
@@ -125,7 +127,19 @@ Quy trình gồm 8 bước, được gọi tuần tự từ giao diện (tab **M
   - Chi phí = `cost` (nếu client truyền) → `cost_rate` → `product.cost × total_sold` → mặc định 70% doanh thu.
   - Lợi nhuận = doanh thu − chi phí.
   - Báo cáo sản phẩm ưu tiên `total_sold`, `revenue` do client gửi; nếu không có sẽ tự tổng hợp từ toàn bộ `order_items` qua Order Service (giữ nguyên hành vi Bài 5).
-- **Giao diện client:** kiểm tra dữ liệu nhập, hiển thị tiến trình 8 bước theo thời gian thực, thông báo lỗi rõ ràng, định dạng tiền VND, ghi nhật ký toàn bộ request/response.
+- **Thống kê tổng quan (đã chuẩn hoá):**
+  - `total_products` (số sản phẩm) và `total_stock` (tổng số lượng tồn) lấy từ Product Service; `stock_details` liệt kê từng sản phẩm để đối chiếu (ví dụ 3 sản phẩm: 22 + 40 + 15 = 77 đơn vị).
+  - `total_sold` chỉ tính số lượng trong các đơn **hoàn tất** (lấy từ Order Service), không cộng trùng giữa báo cáo sản phẩm chi tiết theo đơn và báo cáo tổng hợp.
+  - Doanh thu/chi phí/lợi nhuận tổng hợp từ báo cáo đơn, **mỗi đơn chỉ lấy báo cáo mới nhất** để tránh cộng trùng.
+  - `total_orders`, `completed_orders`, `pending_orders`, `cancelled_orders` thống kê theo trạng thái đơn.
+- **Giao diện client:** kiểm tra dữ liệu nhập, hiển thị tiến trình 8 bước theo thời gian thực, thông báo lỗi rõ ràng, định dạng tiền VND, ô KPI **Sản phẩm** / **Tồn kho** (bấm Tồn kho xem chi tiết từng sản phẩm), ghi nhật ký toàn bộ request/response.
+
+### Dữ liệu mẫu
+
+- 3 sản phẩm, tồn kho 22 + 40 + 15 = **77 đơn vị**.
+- 4 đơn hàng từ **15/12/2026 đến 27/12/2026** (3 đơn hoàn tất, 1 đơn chờ xử lý).
+- 3 báo cáo đơn (mỗi đơn hoàn tất 1 báo cáo) và 7 dòng báo cáo sản phẩm (4 dòng chi tiết theo đơn + 3 dòng tổng hợp theo sản phẩm).
+- Số liệu tổng quan: doanh thu 2.637.000 ₫, chi phí 1.840.000 ₫, lợi nhuận 797.000 ₫, đã bán 5 sản phẩm.
 
 ### Ví dụ gọi nhanh bằng curl
 
@@ -173,12 +187,12 @@ npm run test:workflow
 
 Script `test-workflow.js`:
 - Tự khởi động 4 dịch vụ nếu chưa chạy (tái sử dụng dịch vụ đang chạy sẵn).
-- Thực hiện đúng 8 bước quy trình và kiểm tra nghiệp vụ: tồn kho giảm đúng, tổng tiền đơn, trạng thái đơn, doanh thu/chi phí/lợi nhuận, báo cáo, thống kê.
+- Thực hiện đúng 8 bước quy trình và kiểm tra nghiệp vụ: tồn kho giảm đúng, tổng tiền đơn, trạng thái đơn, doanh thu/chi phí/lợi nhuận, báo cáo, thống kê (tổng sản phẩm, tồn kho khớp tổng quantity, mức tăng doanh thu/chi phí/lợi nhuận/số đã bán không cộng trùng).
 - Kiểm thử bổ sung: chặn thiếu token (401), email sai (400), vượt tồn kho (400), trạng thái không hợp lệ (400), báo cáo không tồn tại (404), hủy đơn hoàn kho.
 - Tự sao lưu và khôi phục dữ liệu seed sau khi chạy (thêm `--keep` nếu muốn giữ dữ liệu kiểm thử).
 - Hỗ trợ đổi cổng khi cần: `PRODUCT_PORT=5101 npm run test:workflow`.
 
-**Kết quả trên máy:** `49/49 kiểm tra đạt yêu cầu` (xem `docs/BAI_6_THUYET_MINH.md`).
+**Kết quả trên máy:** `54/54 kiểm tra đạt yêu cầu` (xem `docs/BAI_6_THUYET_MINH.md`).
 
 ### 5.2. Kiểm thử Bài 2 → Bài 5 (giữ nguyên)
 
@@ -226,10 +240,12 @@ soa-express-api/
 | Ảnh | Nội dung |
 |---|---|
 | `screenshots/bai6-01-trang-chu.png` | Trang chủ, trạng thái 4 dịch vụ |
+| `screenshots/bai6-09-dang-nhap.png` | Hộp thoại đăng nhập, ghi chú tài khoản |
 | `screenshots/bai6-02-gio-hang.png` | Chọn sản phẩm, giỏ hàng, thông tin khách |
 | `screenshots/bai6-03-quy-trinh.png` | Tiến trình 8 bước đang chạy |
 | `screenshots/bai6-08-ket-qua.png` | Kết quả quy trình hoàn tất |
-| `screenshots/bai6-04-don-hang.png` | Tab Đơn hàng |
-| `screenshots/bai6-05-bao-cao.png` | Tab Báo cáo & thống kê |
+| `screenshots/bai6-04-don-hang.png` | Tab Đơn hàng (đơn từ 15/12 → 27/12/2026) |
+| `screenshots/bai6-05-bao-cao.png` | Tab Báo cáo & thống kê (Sản phẩm 3, Tồn kho 77, Đã bán 5) |
+| `screenshots/bai6-10-ton-kho.png` | Chi tiết tồn kho khi bấm ô Tồn kho |
 | `screenshots/bai6-06-kiem-thu-api.png` | Tab Kiểm thử API |
 | `screenshots/bai6-07-nhat-ky.png` | Nhật ký gọi API |

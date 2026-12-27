@@ -105,6 +105,28 @@ const getAllOrderItemsFromOrderService = async (authHeader) => {
     }
 };
 
+// 2b. Gọi sang Order Service để lấy tất cả đơn hàng (phục vụ thống kê chính xác theo trạng thái đơn)
+const getAllOrdersFromOrderService = async (authHeader) => {
+    const ORDER_SERVICE_URL = process.env.ORDER_SERVICE_URL || 'http://localhost:5002';
+    try {
+        const response = await fetch(`${ORDER_SERVICE_URL}/orders`, {
+            method: 'GET',
+            headers: {
+                'Authorization': authHeader
+            }
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.message || `Lỗi từ Order Service (Status: ${response.status})`);
+        }
+        const resData = await response.json();
+        return resData.data || [];
+    } catch (error) {
+        console.error('[SOA Error] Lấy danh sách orders từ Order Service thất bại:', error.message);
+        throw error;
+    }
+};
+
 // 3. Gọi sang Product Service để lấy thông tin chi tiết một sản phẩm
 const getProductFromProductService = async (productId, authHeader) => {
     const PRODUCT_SERVICE_URL = process.env.PRODUCT_SERVICE_URL || 'http://localhost:5001';
@@ -157,6 +179,7 @@ module.exports = {
     saveProductReports,
     getOrderFromOrderService,
     getAllOrderItemsFromOrderService,
+    getAllOrdersFromOrderService,
     getProductFromProductService,
     getAllProductsFromProductService
 };

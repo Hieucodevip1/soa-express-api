@@ -808,6 +808,15 @@ textarea:focus-visible {
 
 .table tbody tr:last-child td { border-bottom: 0; }
 
+.table tfoot td {
+    border-top: 1px solid var(--line);
+    background: var(--surface-soft);
+    padding: 11px 16px;
+    font-size: 13px;
+}
+
+.table-compact tfoot td { padding: 8px 10px; font-size: 12.5px; }
+
 .table tbody tr:hover { background: #fbfcff; }
 
 .table-compact th, .table-compact td { padding: 8px 10px; font-size: 12.5px; }
@@ -868,6 +877,30 @@ textarea:focus-visible {
     box-shadow: var(--shadow);
     position: relative;
     overflow: hidden;
+    font-family: inherit;
+    text-align: left;
+    color: inherit;
+    display: block;
+    width: 100%;
+}
+
+.kpi-card-btn { cursor: pointer; transition: transform .12s ease, border-color .15s ease, box-shadow .15s ease; }
+
+.kpi-card-btn:hover {
+    transform: translateY(-2px);
+    border-color: #c7d2fe;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 16px 30px -20px rgba(67, 56, 202, .5);
+}
+
+.kpi-card-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.kpi-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--primary-600);
+    opacity: .85;
 }
 
 .kpi-card::after {
@@ -878,6 +911,7 @@ textarea:focus-visible {
     background: var(--accent, var(--primary));
 }
 
+.kpi-card.tone-sky { --accent: #0ea5e9; }
 .kpi-card.tone-indigo { --accent: #6366f1; }
 .kpi-card.tone-teal { --accent: #14b8a6; }
 .kpi-card.tone-green { --accent: #10b981; }
